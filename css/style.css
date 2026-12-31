@@ -431,6 +431,8 @@ h2 { font-size: 26px; }
 }
 .touche:active { filter: brightness(.9); }
 .touche.large { flex: 1.6 1 0; font-size: 13px; }
+.clavier-acciones { margin-top: 4px; }
+.clavier-acciones .touche { font-size: 15px; height: 44px; }
 .touche.bien { background: var(--vert); color: #fff; }
 .touche.mal { background: var(--jaune); }
 .touche.absent { background: #b8b0a0; color: #ffffffb0; }

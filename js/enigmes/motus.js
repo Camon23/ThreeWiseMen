@@ -46,10 +46,9 @@ export function monter(zone, d, api) {
     touches[valeur] = b;
     return b;
   };
-  const clavier = h('div', { class: 'clavier' }, CLAVIER.map((rang, k) => h('div', { class: 'clavier-rang' },
-    k === 2 && touche('⌫', 'effacer', true),
-    [...rang].map((l) => touche(l, l)),
-    k === 2 && touche('Enviar', 'valider', true))));
+  const clavier = h('div', { class: 'clavier' },
+    CLAVIER.map((rang) => h('div', { class: 'clavier-rang' }, [...rang].map((l) => touche(l, l)))),
+    h('div', { class: 'clavier-rang clavier-acciones' }, touche('⌫ Borrar', 'effacer', true), touche('Enviar', 'valider', true)));
 
   function dessiner() {
     cases[ligne].forEach((el, c) => {
