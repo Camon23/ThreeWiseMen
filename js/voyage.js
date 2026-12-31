@@ -1,10 +1,10 @@
 import { h, son, vibrer } from './utils.js';
 import { chargerLeaflet, nouvelleCarte, icone, tracer } from './revelation.js';
 
-// Trois choix (transport, compagnon, destination), tous acceptés. Chaque choix ajoute
-// un personnage à la scène, puis le voyage part de Paris : bon trio → révélation, sinon on recommence.
+// Tres elecciones (transporte, acompañante, destino). Cada una añade un personaje a la escena
+// y después empieza el viaje: si todas llevan `correct` → revelación; si no, se vuelve a elegir.
 export function afficherVoyage(ecran, V, etat, { sauver, ouvrirModale, fermerModale, surReussite }) {
-  const scene = h('div', { class: 'scene', 'aria-label': 'Ton voyage' });
+  const scene = h('div', { class: 'scene', 'aria-label': 'Tu viaje' });
   const zone = h('div', { class: 'voyage-zone' });
   ecran.append(
     h('section', { class: 'carte' },
@@ -17,7 +17,7 @@ export function afficherVoyage(ecran, V, etat, { sauver, ouvrirModale, fermerMod
   const choisie = (q) => q.options.find((o) => o.id === etat.choix[q.cle]);
 
   const majScene = (nouveau) => {
-    const figures = [V.marine, ...V.questions.map(choisie).filter(Boolean)];
+    const figures = [V.protagonista, ...V.questions.map(choisie).filter(Boolean)];
     scene.replaceChildren(...figures.map((f, k) => figure(f, k === figures.length - 1 && nouveau)));
   };
 
@@ -30,7 +30,7 @@ export function afficherVoyage(ecran, V, etat, { sauver, ouvrirModale, fermerMod
     }
     const n = V.questions.indexOf(q) + 1;
     zone.replaceChildren(
-      h('p', { class: 'voyage-num' }, `Question ${n}/${V.questions.length}`),
+      h('p', { class: 'voyage-num' }, `Elección ${n}/${V.questions.length}`),
       h('h3', { class: 'voyage-question' }, q.titre),
       h('div', { class: 'choix' }, q.options.map((o) => h('button', {
         class: 'choix-bouton', type: 'button',
@@ -55,12 +55,12 @@ export function afficherVoyage(ecran, V, etat, { sauver, ouvrirModale, fermerMod
       const carte = nouvelleCarte(L, conteneur);
       const trajet = arc(V.depart, destination.pos);
       carte.fitBounds(L.latLngBounds(trajet), { padding: [30, 30] });
-      L.marker(V.depart, { icon: icone(L, '🥐'), keyboard: false, interactive: false }).addTo(carte);
+      L.marker(V.depart, { icon: icone(L, V.departEmoji), keyboard: false, interactive: false }).addTo(carte);
       L.marker(destination.pos, { icon: icone(L, destination.emoji), keyboard: false, interactive: false }).addTo(carte);
       const mobile = L.marker(V.depart, {
         icon: icone(L, marqueur(transport), 'repere repere-velo'), zIndexOffset: 1000, keyboard: false, interactive: false,
       }).addTo(carte);
-      await tracer(L, carte, mobile, trajet, { color: '#e4572e', weight: 5, opacity: 0.9, lineCap: 'round' }, 3200);
+      await tracer(L, carte, mobile, trajet, { color: '#a3262a', weight: 5, opacity: 0.9, lineCap: 'round' }, 3200);
     } catch {
       await new Promise((ok) => setTimeout(ok, 1200));
     }
@@ -73,7 +73,7 @@ export function afficherVoyage(ecran, V, etat, { sauver, ouvrirModale, fermerMod
     son.erreur();
     vibrer([50, 40, 50]);
     ouvrirModale(
-      h('div', { class: 'grand-emoji', 'aria-hidden': 'true' }, '🙈'),
+      h('div', { class: 'grand-emoji', 'aria-hidden': 'true' }, '💨'),
       h('p', { class: 'indice-grand' }, V.rate.titre),
       ...V.questions.map((q) => choisie(q).reaction).filter(Boolean).map((r) => h('p', { class: 'reaction' }, r)),
       h('p', {}, V.rate.texte.replace('{bons}', bons)),

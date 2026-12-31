@@ -8,12 +8,12 @@ export function monter(zone, d, api) {
 
   const emplacements = h('div', { class: 'anag-emplacements', style: { '--n': MOT.length } });
   const cases = places.map((_, k) => {
-    const el = h('button', { class: 'anag-case', type: 'button', 'aria-label': `Case ${k + 1}` });
+    const el = h('button', { class: 'anag-case', type: 'button', 'aria-label': `Casilla ${k + 1}` });
     el.addEventListener('click', () => retirer(k));
     emplacements.append(el);
     return el;
   });
-  const reserve = h('div', { class: 'anag-reserve', style: { '--n': lettres.length } });
+  const reserve = h('div', { class: 'anag-reserve', style: { '--n': lettres.length > 8 ? Math.ceil(lettres.length / 2) : lettres.length } });
   const tuiles = lettres.map((l, i) => {
     const el = h('button', { class: 'anag-tuile', type: 'button', 'data-lettre': l }, l);
     el.addEventListener('click', () => poser(i));
@@ -59,7 +59,7 @@ export function monter(zone, d, api) {
         melanger(tuiles).forEach((el) => reserve.append(el));
         api.son.clic();
       },
-    }, '🔀 Mélanger'),
+    }, '🔀 Mezclar'),
     h('button', {
       class: 'bouton secondaire petit', type: 'button',
       onclick: () => {
@@ -67,16 +67,6 @@ export function monter(zone, d, api) {
         places = places.map(() => null);
         maj();
       },
-    }, '↺ Effacer')));
+    }, '↺ Borrar')));
   maj();
-
-  return {
-    resoudre() {
-      const libres = lettres.map((_, i) => i);
-      places = [...MOT].map((l) => libres.splice(libres.findIndex((i) => lettres[i] === l), 1)[0]);
-      fini = true;
-      maj();
-      emplacements.classList.add('gagne');
-    },
-  };
 }

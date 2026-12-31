@@ -1,11 +1,8 @@
 // Petites briques partagées par tout le jeu.
 
-// Typographie française : espace insécable avant ! ? : ; » et après «, et devant un emoji,
-// pour qu'aucun signe ne se retrouve seul en début de ligne.
+// Espacio de no separación delante de un emoji, para que nunca empiece solo una línea.
 export const typo = (texte) => String(texte)
-  .replace(/ ([!?:;»])/g, ' $1')
-  .replace(/« /g, '« ')
-  .replace(/ (?=[\p{Extended_Pictographic}\p{Regional_Indicator}])/gu, ' ');
+  .replace(/ (?=[\p{Extended_Pictographic}\p{Regional_Indicator}])/gu, '\u00a0');
 
 export function h(tag, attrs, ...enfants) {
   const el = document.createElement(tag);
@@ -30,9 +27,9 @@ export function decoder(b64) {
   return JSON.parse(new TextDecoder().decode(octets));
 }
 
-const ARTICLES = /^(?:le|la|les|l|un|une|des|du|de|d|mon|ma|mes|ton|ta|tes|c est|cest)\s+/;
+const ARTICLES = /^(?:el|la|los|las|un|una|unos|unas|de|del|mi|tu|es)\s+/;
 
-// « C'est le Vélo ! » → « velo » : sans accents, majuscules, ponctuation ni articles.
+// «¡Es el Hipogrifo!» → «hipogrifo»: sin tildes, mayúsculas, puntuación ni artículos.
 export function normaliser(texte) {
   let t = String(texte).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ').trim();
@@ -47,8 +44,8 @@ const contient = (s, mot) => (Array.isArray(mot)
   ? mot.some((variante) => contient(s, variante))
   : s.includes(` ${normaliser(mot)} `));
 
-// Une réponse en liste exige chacun de ses éléments, dans n'importe quel ordre :
-// [["soupe", "soup"], "whisky"] accepte « du whisky et de la soup ».
+// Una respuesta en forma de lista exige todos sus elementos, en cualquier orden:
+// [["sopa", "crema"], "whisky"] acepta «whisky y una sopa».
 export function correspond(saisie, reponses) {
   const s = ` ${normaliser(saisie)} `;
   return s.trim() !== '' && reponses.some((r) => (Array.isArray(r)
@@ -82,13 +79,16 @@ export function svgCadenas() {
   return modele.content.firstElementChild;
 }
 
-export function formulaireReponse(api, reponses, placeholder = 'Ta réponse…') {
+// Número de un candado ya desbloqueado.
+export const sello = (numero) => h('span', { class: 'sello' }, numero);
+
+export function formulaireReponse(api, reponses, placeholder = 'Tu respuesta…') {
   const champ = h('input', {
     class: 'champ', type: 'text', placeholder, autocomplete: 'off', autocapitalize: 'off',
-    autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', 'aria-label': 'Ta réponse',
+    autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', 'aria-label': 'Tu respuesta',
   });
   const form = h('form', { class: 'formulaire', novalidate: true },
-    champ, h('button', { class: 'bouton', type: 'submit' }, 'Valider'));
+    champ, h('button', { class: 'bouton', type: 'submit' }, 'Probar'));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!champ.value.trim()) return champ.focus();
@@ -107,14 +107,14 @@ export function formulaireReponse(api, reponses, placeholder = 'Ta réponse…')
 
 let ctx = null;
 let muet = false;
-try { muet = localStorage.getItem('cadeau-mystere-son') === 'off'; } catch {}
+try { muet = localStorage.getItem('siete-candados-son') === 'off'; } catch {}
 
 export const son = {
   get muet() { return muet; },
 
   basculer() {
     muet = !muet;
-    try { localStorage.setItem('cadeau-mystere-son', muet ? 'off' : 'on'); } catch {}
+    try { localStorage.setItem('siete-candados-son', muet ? 'off' : 'on'); } catch {}
   },
 
   // Les navigateurs mobiles n'autorisent le son qu'après un geste de l'utilisatrice.
@@ -163,19 +163,18 @@ export const son = {
 
   get pret() { return ctx?.state === 'running'; },
 
-  // « Joyeux anniversaire », avec le même timbre que la fanfare. Durées en temps (3/4).
-  anniversaire() {
-    const [G, A, B, C, D, E, F, G2] = [392, 440, 493.88, 523.25, 587.33, 659.25, 698.46, 783.99];
+  // Melodía original de bienvenida, con timbre de caja de música (cada nota suma su octava).
+  bienvenue() {
     const air = [
-      [G, 0.75], [G, 0.25], [A, 1], [G, 1], [C, 1], [B, 2],
-      [G, 0.75], [G, 0.25], [A, 1], [G, 1], [D, 1], [C, 2],
-      [G, 0.75], [G, 0.25], [G2, 1], [E, 1], [C, 1], [B, 1], [A, 2],
-      [F, 0.75], [F, 0.25], [E, 1], [C, 1], [D, 1], [C, 3],
+      [440, 1], [523.25, 1], [659.25, 1], [622.25, 2], [523.25, 1], [493.88, 3],
+      [415.3, 1], [493.88, 1], [587.33, 1], [523.25, 2], [440, 1], [659.25, 3],
+      [698.46, 1], [659.25, 1], [587.33, 1], [523.25, 1], [493.88, 1], [415.3, 1], [440, 4],
     ];
-    const temps = 0.36;
+    const temps = 0.24;
     let t = 0.05;
     for (const [f, d] of air) {
-      this.note(f, t, d * temps * 0.92, { type: 'triangle', volume: 0.14 });
+      this.note(f, t, d * temps * 0.95, { type: 'triangle', volume: 0.1 });
+      this.note(f * 2, t, d * temps * 0.6, { volume: 0.05 });
       t += d * temps;
     }
   },
@@ -204,7 +203,7 @@ export const son = {
 
 // ---------- confettis (canvas-confetti, chargé dans index.html) ----------
 
-const COULEURS = ['#f2b134', '#ffd77a', '#e4572e', '#ffffff', '#5b8def', '#ff8fab'];
+const COULEURS = ['#e0b04b', '#ffe3a0', '#a3262a', '#ffffff', '#7a52b8', '#2f8f63'];
 
 export function confettis(type = 'petit') {
   const tirer = window.confetti;

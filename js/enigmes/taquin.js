@@ -36,15 +36,15 @@ export function monter(zone, d, api) {
   let coups = 0;
   let fini = false;
 
-  const grille = h('div', { class: 'taquin', role: 'group', 'aria-label': 'Taquin' });
-  const compteur = h('p', { class: 'taquin-coups' }, 'Coups : 0');
-  const modele = h('img', { class: 'taquin-modele', src: d.image, alt: 'Modèle à reconstituer', hidden: true });
+  const grille = h('div', { class: 'taquin', role: 'group', 'aria-label': 'Puzle deslizante' });
+  const compteur = h('p', { class: 'taquin-coups' }, 'Movimientos: 0');
+  const modele = h('img', { class: 'taquin-modele', src: d.image, alt: 'Cuadro original', hidden: true });
   const pieces = [...Array(N * N).keys()].map((p) => {
     const el = h('button', {
       class: p === VIDE ? 'piece piece-vide' : 'piece',
       type: 'button',
       'data-piece': p,
-      'aria-label': `Pièce ${p + 1}`,
+      'aria-label': `Pieza ${p + 1}`,
       tabindex: p === VIDE ? '-1' : null,
       style: {
         backgroundImage: `url("${d.image}")`,
@@ -69,7 +69,7 @@ export function monter(zone, d, api) {
     const vide = ordre.indexOf(VIDE);
     if (!voisins(vide).includes(pos)) return;
     [ordre[pos], ordre[vide]] = [ordre[vide], ordre[pos]];
-    compteur.textContent = typo(`Coups : ${++coups}`);
+    compteur.textContent = typo(`Movimientos: ${++coups}`);
     api.son.clic();
     placer();
     if (estResolu(ordre)) {
@@ -86,12 +86,6 @@ export function monter(zone, d, api) {
     aide(n) {
       if (n === 1) modele.hidden = false;
       if (n === 2) grille.classList.add('avec-numeros');
-    },
-    resoudre() {
-      ordre = [...Array(N * N).keys()];
-      fini = true;
-      placer();
-      grille.classList.add('resolu');
     },
   };
 }

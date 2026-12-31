@@ -1,10 +1,10 @@
 import { h } from '../utils.js';
 
-const CLAVIER = ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'];
+const CLAVIER = ['QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM'];
 const RANG = { absent: 1, mal: 2, bien: 3 };
 const PAS = 170; // ms entre deux lettres dévoilées
 
-// Comme dans Motus : rouge = bien placée, jaune = présente mais mal placée.
+// Verde = en su sitio; círculo dorado = está, pero en otro lugar.
 function evaluer(essai, mot) {
   const res = Array(mot.length).fill('absent');
   const restantes = {};
@@ -49,7 +49,7 @@ export function monter(zone, d, api) {
   const clavier = h('div', { class: 'clavier' }, CLAVIER.map((rang, k) => h('div', { class: 'clavier-rang' },
     k === 2 && touche('⌫', 'effacer', true),
     [...rang].map((l) => touche(l, l)),
-    k === 2 && touche('Entrée', 'valider', true))));
+    k === 2 && touche('Enviar', 'valider', true))));
 
   function dessiner() {
     cases[ligne].forEach((el, c) => {
@@ -73,7 +73,7 @@ export function monter(zone, d, api) {
   }
 
   function valider() {
-    if (saisie.length < L) return api.info(`Il faut ${L} lettres !`);
+    if (saisie.length < L) return api.info(`¡Hacen falta ${L} letras!`);
     occupe = true;
     const essai = saisie;
     const res = evaluer(essai, MOT);
@@ -101,7 +101,7 @@ export function monter(zone, d, api) {
         return;
       }
       if (ligne + 1 >= ESSAIS) {
-        api.erreur('Plus d\'essais… On efface tout et on recommence ! 😉');
+        api.erreur('La poción ha explotado. Limpia el caldero y empieza otra vez 💥');
         cases.flat().forEach((el) => { el.className = 'motus-case'; el.textContent = ''; });
         ligne = 0;
       } else {
@@ -126,8 +126,8 @@ export function monter(zone, d, api) {
       e.preventDefault();
       appuyer('effacer');
     } else {
-      const lettre = e.key.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
-      if (/^[A-Z]$/.test(lettre)) appuyer(lettre);
+      const lettre = e.key.toUpperCase();
+      if (/^[A-ZÑ]$/.test(lettre)) appuyer(lettre);
     }
   }
   document.addEventListener('keydown', clavierPhysique);

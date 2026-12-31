@@ -1,25 +1,32 @@
 import B64 from './contenu.js';
-import { h, typo, decoder, svgCadenas, son, vibrer, confettis, aleatoire } from './utils.js';
+import { h, typo, decoder, svgCadenas, sello, son, vibrer, confettis, aleatoire } from './utils.js';
+import { descifrar } from './coffre.js';
+import * as llave from './enigmes/llave.js';
 import * as question from './enigmes/question.js';
+import * as rebus from './enigmes/rebus.js';
+import * as anagramme from './enigmes/anagramme.js';
+import * as motus from './enigmes/motus.js';
+import * as morse from './enigmes/morse.js';
+import * as taquin from './enigmes/taquin.js';
 import { afficherRevelation } from './revelation.js';
 import { afficherVoyage } from './voyage.js';
 
 const C = decoder(B64);
-const ENIGMES = { question };
+const ENIGMES = { question, rebus, anagramme, motus, morse, taquin };
 const NB = C.cadenas.length;
 
-// Écrans : 0 = accueil, 1..NB = cadenas, VOYAGE = les trois choix, REVELATION = le cadeau.
-const VOYAGE = NB + 1;
-const REVELATION = NB + 2;
+// Pantallas: 0 = inicio (bienvenida, buscar la llave y responder a la puerta), 1..NB = candados,
+// COFFRE = contraseña del sobre, VOYAGE = las tres elecciones, REVELATION = el regalo.
+const COFFRE = NB + 1;
+const VOYAGE = NB + 2;
+const REVELATION = NB + 3;
 
-const CLE = 'cadeau-mystere-v2';
+const CLE = 'siete-candados-v3';
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
-const DUREE_BLOCAGE = 2 * 60 * 60 * 1000; // 2 heures
 
 const etatInitial = () => ({
-  ecran: 0, aides: Array(NB).fill(0), erreurs: 0, choix: {}, debut: null, fin: null,
-  porteOk: false, bloqueeJusqu: null,
+  ecran: 0, aides: Array(NB).fill(0), erreurs: 0, choix: {}, inicio: false, llave: false, clave: null, entradas: false,
 });
 
 if (params.has('reset')) {
@@ -29,16 +36,15 @@ if (params.has('reset')) {
   history.replaceState(null, '', location.pathname + (reste ? `?${reste}` : ''));
 }
 
+history.scrollRestoration = 'manual';
+
 let etat = charger();
-let decompteId = null;
+let secreto = null; // { voyage, revelation }, solo tras descifrarlo con la contraseña
 
 function charger() {
   try {
     const sauve = JSON.parse(localStorage.getItem(CLE));
-    // Les parties déjà commencées avant l'ajout de la porte n'ont pas à la repasser.
-    if (sauve && Number.isInteger(sauve.ecran)) {
-      return { ...etatInitial(), ...sauve, porteOk: sauve.porteOk ?? sauve.ecran > 0 };
-    }
+    if (sauve && Number.isInteger(sauve.ecran)) return { ...etatInitial(), ...sauve };
   } catch {}
   return etatInitial();
 }
@@ -54,24 +60,12 @@ const rangee = document.getElementById('rangee-cadenas');
 const boutonSon = document.getElementById('bouton-son');
 
 rangee.style.setProperty('--n', NB);
-rangee.append(...C.cadenas.map((_, i) => h('li', { 'aria-label': `Cadenas ${i + 1}` }, svgCadenas())));
+rangee.append(...C.cadenas.map((_, i) => h('li', { 'aria-label': `Candado ${i + 1}` }, svgCadenas(), sello(i + 1))));
 
 function afficher() {
   fermerModale();
-  arreterDecompte();
-  if (!etat.porteOk) {
-    rangee.hidden = true;
-    ecranEl.replaceChildren();
-    window.scrollTo(0, 0);
-    if (etat.bloqueeJusqu && Date.now() >= etat.bloqueeJusqu) {
-      etat.bloqueeJusqu = null;
-      sauver();
-    }
-    if (etat.bloqueeJusqu) bloque();
-    else porte();
-    return;
-  }
-  rangee.hidden = false;
+  if (etat.ecran > COFFRE && !secreto) etat.ecran = COFFRE;
+  rangee.hidden = etat.ecran === 0;
   const ouverts = Math.min(NB, Math.max(0, etat.ecran - 1));
   [...rangee.children].forEach((li, i) => {
     li.classList.toggle('ouvert', i < ouverts);
@@ -80,114 +74,145 @@ function afficher() {
   majCarnet(ouverts);
   ecranEl.replaceChildren();
   window.scrollTo(0, 0);
-  if (etat.ecran === 0) accueil();
+  if (etat.ecran === 0) (!etat.inicio ? bienvenida : !etat.llave ? accueil : porte)();
   else if (etat.ecran <= NB) cadenas(etat.ecran - 1);
+  else if (etat.ecran === COFFRE) coffre();
   else if (etat.ecran === VOYAGE) voyage();
-  else afficherRevelation(ecranEl, C.revelation, etat, recommencer);
+  else afficherRevelation(ecranEl, secreto.revelation, etat, { sauver, recommencer });
 }
 
-// Porte d'entrée : une question de maths façon « Qui veut gagner des millions »,
-// à réussir avant même l'accueil. Un échec verrouille le jeu pendant deux heures.
+// La llave abre la puerta, pero la aldaba hace una pregunta. Intentos ilimitados.
 function porte() {
   const P = C.porte;
+  const zone = h('div', { class: 'enigme' });
   const retour = h('p', { class: 'retour', role: 'status', 'aria-live': 'polite' });
-  const boutons = P.options.map((option, k) => {
-    const bouton = h('button', { class: 'option', type: 'button' },
-      h('span', { class: 'option-lettre' }, `${String.fromCharCode(65 + k)} :`), option.texte);
-    bouton.addEventListener('click', () => {
-      son.activer();
-      boutons.forEach((b) => { b.disabled = true; });
-      if (option.correct) {
-        son.succes();
-        bouton.classList.add('option-bonne');
-        etat.porteOk = true;
-        sauver();
-        setTimeout(afficher, 500);
-      } else {
-        son.erreur();
-        vibrer([50, 40, 50]);
-        bouton.classList.add('option-fausse');
-        retour.className = 'retour retour-erreur';
-        retour.textContent = typo('Verrouillage en cours…');
-        etat.bloqueeJusqu = Date.now() + DUREE_BLOCAGE;
-        sauver();
-        setTimeout(afficher, 900);
-      }
-    });
-    return bouton;
-  });
   const carte = h('section', { class: 'carte accueil' },
-    h('div', { class: 'cadeau', 'aria-hidden': 'true' }, '🔒'),
+    h('div', { class: 'cadeau', 'aria-hidden': 'true' }, '🚪'),
     h('h1', {}, P.titre),
     h('p', { class: 'consigne' }, P.consigne),
     h('h2', {}, P.question),
-    h('div', { class: 'options' }, boutons),
+    zone,
     retour);
   ecranEl.append(carte);
-  if (TEST) carte.append(h('button', { class: 'bouton-test', type: 'button', onclick: () => { etat.porteOk = true; sauver(); afficher(); } }, '⏭ Passer'));
+  const api = creerApi(carte, retour, () => {
+    son.succes();
+    etat.ecran = 1;
+    sauver();
+    setTimeout(afficher, 700);
+  });
+  question.monter(zone, { mode: 'choix', options: P.options }, api);
+  if (TEST) carte.append(h('button', { class: 'bouton-test', type: 'button', onclick: () => api.reussite() }, '⏭ Saltar'));
 }
 
-// Écran de verrouillage : décompte en direct jusqu'à la fin du blocage.
-function bloque() {
-  const P = C.porte.bloque;
-  const ligneTemps = h('p', { class: 'consigne centre' }, '');
-  const carte = h('section', { class: 'carte accueil' },
-    h('div', { class: 'cadeau', 'aria-hidden': 'true' }, '🔒'),
-    h('h1', {}, P.titre),
-    h('p', {}, P.texte),
-    ligneTemps);
-  ecranEl.append(carte);
-  const maj = () => {
-    const reste = etat.bloqueeJusqu - Date.now();
-    if (reste <= 0) {
-      arreterDecompte();
-      etat.bloqueeJusqu = null;
-      sauver();
-      afficher();
-      return;
-    }
-    ligneTemps.textContent = typo(P.decompte.replace('{temps}', formaterDecompte(reste)));
-  };
-  maj();
-  decompteId = setInterval(maj, 1000);
-  if (TEST) carte.append(h('button', { class: 'bouton-test', type: 'button', onclick: () => { etat.bloqueeJusqu = null; sauver(); afficher(); } }, '⏭ Passer'));
-}
-
-function arreterDecompte() {
-  if (decompteId == null) return;
-  clearInterval(decompteId);
-  decompteId = null;
-}
-
-function formaterDecompte(ms) {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  const h2 = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  return [h2, m, s].map((n) => String(n).padStart(2, '0')).join(':');
+function bienvenida() {
+  const B = C.bienvenida;
+  // Los navegadores bloquean el sonido antes del primer gesto: se intenta ya y, si no, al primer toque.
+  son.activer();
+  if (son.pret) son.bienvenue();
+  else document.addEventListener('click', () => { son.activer(); son.bienvenue(); }, { once: true });
+  ecranEl.append(h('section', { class: 'carte accueil' },
+    h('div', { class: 'cadeau', 'aria-hidden': 'true' }, '🦉'),
+    h('h1', {}, B.titre),
+    B.texte.map((t) => h('p', {}, t)),
+    h('button', {
+      class: 'bouton', type: 'button',
+      onclick: () => {
+        etat.inicio = true;
+        sauver();
+        afficher();
+      },
+    }, B.bouton)));
 }
 
 function accueil() {
   const A = C.accueil;
-  // Les navigateurs bloquent le son avant le premier geste : on tente tout de suite, sinon au premier toucher.
-  son.activer();
-  if (son.pret) son.anniversaire();
-  else document.addEventListener('click', () => { son.activer(); son.anniversaire(); }, { once: true });
-  ecranEl.append(h('section', { class: 'carte accueil' },
-    h('div', { class: 'cadeau', 'aria-hidden': 'true' }, '🎁'),
+  const zone = h('div', { class: 'enigme' });
+  const retour = h('p', { class: 'retour', role: 'status', 'aria-live': 'polite' });
+  const carte = h('section', { class: 'carte accueil' },
     h('h1', {}, A.titre),
-    A.texte.map((t) => h('p', {}, t)),
-    h('button', {
-      class: 'bouton', type: 'button',
-      onclick: () => {
-        son.activer();
-        son.clic();
-        etat.ecran = 1;
-        etat.debut ??= Date.now();
-        sauver();
-        afficher();
-      },
-    }, A.bouton)));
+    h('p', { class: 'reto' }, A.reto),
+    A.texte.map((t) => h('p', { class: 'consigne' }, t)),
+    zone,
+    retour);
+  ecranEl.append(carte);
+  const api = creerApi(carte, retour, () => {
+    son.succes();
+    vibrer(120);
+    confettis('petit');
+    etat.llave = true;
+    sauver();
+    ouvrirModale(
+      h('img', { class: 'gran-llave', src: A.busqueda.llave, alt: '' }),
+      h('p', { class: 'indice-grand' }, A.hallazgo.titre),
+      h('p', {}, A.hallazgo.texte),
+      h('button', { class: 'bouton', type: 'button', onclick: () => { son.clic(); afficher(); } }, A.hallazgo.bouton));
+  });
+  llave.monter(zone, A.busqueda, api);
+  if (TEST) carte.append(h('button', { class: 'bouton-test', type: 'button', onclick: () => api.reussite() }, '⏭ Saltar'));
+}
+
+// Contraseña que llega en un sobre. Sin pistas y sin límite de intentos: la cuenta atrás solo informa.
+function coffre() {
+  const K = C.coffre;
+  const retour = h('p', { class: 'retour', role: 'status', 'aria-live': 'polite' });
+  const cuenta = h('div', { class: 'cuenta', role: 'timer' });
+  const campo = h('input', {
+    class: 'champ', type: 'text', placeholder: K.placeholder, 'aria-label': K.placeholder, autocomplete: 'off',
+    autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done',
+  });
+  const boton = h('button', { class: 'bouton', type: 'submit' }, K.bouton);
+  const form = h('form', { class: 'formulaire', novalidate: true }, campo, boton);
+  const carte = h('section', { class: 'carte accueil' },
+    h('div', { class: 'cadeau', 'aria-hidden': 'true' }, '✉️'),
+    h('h1', {}, K.titre),
+    K.texte.map((t) => h('p', {}, t)),
+    cuenta,
+    form,
+    retour);
+  ecranEl.append(carte);
+
+  const api = creerApi(carte, retour, () => {
+    son.succes();
+    vibrer(120);
+    confettis('petit');
+    etat.ecran = VOYAGE;
+    sauver();
+    setTimeout(afficher, 900);
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!campo.value.trim()) return campo.focus();
+    if (!globalThis.crypto?.subtle) return api.info(K.inseguro);
+    boton.disabled = true;
+    const abierto = await descifrar(K.cifrado, campo.value);
+    if (!carte.isConnected) return;
+    if (abierto) {
+      secreto = abierto;
+      etat.clave = campo.value;
+      campo.blur();
+      api.info(K.correcta);
+      api.reussite();
+      return;
+    }
+    boton.disabled = false;
+    api.erreur(aleatoire(K.erreurs));
+    campo.select();
+  });
+
+  const fin = Date.parse(K.fecha);
+  const actualizar = () => {
+    if (!carte.isConnected) return clearInterval(reloj);
+    const s = Math.ceil((fin - Date.now()) / 1000);
+    if (s <= 0) {
+      clearInterval(reloj);
+      cuenta.replaceChildren(h('p', { class: 'cuenta-fin' }, K.llegado));
+      return;
+    }
+    const partes = [[Math.floor(s / 86400), 'días'], [Math.floor(s / 3600) % 24, 'horas'], [Math.floor(s / 60) % 60, 'min'], [s % 60, 'seg']];
+    cuenta.replaceChildren(...partes.map(([n, u]) => h('div', {}, h('strong', {}, String(n).padStart(2, '0')), h('small', {}, u))));
+  };
+  const reloj = setInterval(actualizar, 1000);
+  actualizar();
 }
 
 // Ce que chaque énigme reçoit pour signaler une réussite ou une erreur.
@@ -226,7 +251,7 @@ function cadenas(i) {
   const listeAides = h('ul', { class: 'aides-liste' });
   const boutonAide = h('button', { class: 'bouton-lien', type: 'button' });
   const carte = h('section', { class: 'carte' },
-    h('p', { class: 'surtitre' }, `Cadenas n°${i + 1}`),
+    h('p', { class: 'surtitre' }, `Candado ${i + 1} de ${NB}`),
     h('h2', {}, d.titre),
     d.consigne && h('p', { class: 'consigne' }, d.consigne),
     zone,
@@ -237,37 +262,24 @@ function cadenas(i) {
   const api = creerApi(carte, retour, () => ouvrirCadenas(i));
   const enigme = ENIGMES[d.type].monter(zone, d, api) || {};
 
-  // Deux coups de pouce, puis un joker qui donne la solution.
-  const montrerJoker = () => {
-    boutonAide.remove();
-    listeAides.append(h('li', { class: 'joker' }, '🃏 ', d.solution,
-      h('button', {
-        class: 'bouton petit', type: 'button',
-        onclick: () => {
-          if (!enigme.resoudre) return api.reussite();
-          enigme.resoudre();
-          setTimeout(() => api.reussite(), 800);
-        },
-      }, 'Ouvrir le cadenas 🔓')));
-  };
+  // Las pistas orientan, pero nunca dan la solución: cuando se acaban, el botón desaparece.
   const majAides = () => {
     const n = etat.aides[i];
     listeAides.replaceChildren(...d.aides.slice(0, n).map((t) => h('li', {}, '💡 ', t)));
-    if (n > d.aides.length) return montrerJoker();
-    boutonAide.textContent = typo(n === d.aides.length ? '🃏 Joker : voir la solution'
-      : n ? 'Encore un coup de pouce ?' : 'Un coup de pouce ?');
+    boutonAide.hidden = n >= d.aides.length;
+    boutonAide.textContent = n ? '¿Otra pista?' : '¿Necesitas una pista?';
   };
-  for (let n = 1; n <= Math.min(etat.aides[i], d.aides.length); n++) enigme.aide?.(n);
+  for (let n = 1; n <= etat.aides[i]; n++) enigme.aide?.(n);
   majAides();
   boutonAide.addEventListener('click', () => {
     son.clic();
     etat.aides[i]++;
     sauver();
-    if (etat.aides[i] <= d.aides.length) enigme.aide?.(etat.aides[i]);
+    enigme.aide?.(etat.aides[i]);
     majAides();
   });
 
-  if (TEST) carte.append(h('button', { class: 'bouton-test', type: 'button', onclick: () => api.reussite() }, '⏭ Passer'));
+  if (TEST) carte.append(h('button', { class: 'bouton-test', type: 'button', onclick: () => api.reussite() }, '⏭ Saltar'));
 }
 
 function ouvrirCadenas(i) {
@@ -286,28 +298,27 @@ function ouvrirCadenas(i) {
   const grand = h('div', { class: 'grand-cadenas' }, svgCadenas());
   ouvrirModale(
     grand,
-    h('p', { class: 'surtitre' }, 'Cadenas ouvert !'),
+    h('p', { class: 'surtitre' }, '¡Candado desbloqueado!'),
     d.indice.photo && h('img', { class: 'indice-photo', src: d.indice.photo, alt: '' }),
-    h('p', { class: 'indice-numero' }, `Indice n°${i + 1}`),
-    h('p', { class: 'indice-grand' }, h('span', { class: 'emoji', 'aria-hidden': 'true' }, d.indice.emoji), d.indice.texte),
+    h('p', { class: 'indice-numero' }, `${i + 1} de ${NB}`),
+    h('p', { class: 'indice-grand' }, d.indice.texte),
     h('button', {
       class: 'bouton', type: 'button',
       onclick: () => {
         son.clic();
         afficher();
       },
-    }, i + 1 < NB ? 'Cadenas suivant →' : 'Dernière étape →'));
+    }, i + 1 < NB ? 'Siguiente candado →' : 'La última puerta →'));
   setTimeout(() => grand.classList.add('ouvert'), 250);
 }
 
 function voyage() {
-  afficherVoyage(ecranEl, C.voyage, etat, {
+  afficherVoyage(ecranEl, secreto.voyage, etat, {
     sauver,
     ouvrirModale,
     fermerModale,
     surReussite() {
       etat.ecran = REVELATION;
-      etat.fin ??= Date.now();
       sauver();
       afficher();
     },
@@ -315,13 +326,13 @@ function voyage() {
 }
 
 function majCarnet(ouverts, nouveau = -1) {
-  carnetEl.hidden = etat.ecran === 0 || etat.ecran >= VOYAGE;
+  carnetEl.hidden = etat.ecran === 0 || etat.ecran >= REVELATION;
   if (carnetEl.hidden) return;
   carnetEl.replaceChildren(
-    h('h3', {}, `Carnet de route · ${ouverts}/${NB}`),
+    h('h3', {}, `Desbloqueados · ${ouverts}/${NB}`),
     h('ol', {}, C.cadenas.map((c, k) => (k < ouverts
       ? h('li', { class: k === nouveau ? 'nouveau' : null },
-        h('span', { class: 'emoji', 'aria-hidden': 'true' }, c.indice.emoji), h('span', {}, c.indice.texte))
+        sello(k + 1), h('span', {}, c.indice.texte))
       : h('li', { class: 'vide' }, h('span', { class: 'emoji', 'aria-hidden': 'true' }, '🔒'), h('span', {}, '…'))))));
 }
 
@@ -337,15 +348,16 @@ function fermerModale() {
 }
 
 function recommencer() {
-  if (!confirm('Tout recommencer depuis le début ?')) return;
+  if (!confirm('¿Empezar de nuevo desde el principio?')) return;
   etat = etatInitial();
+  secreto = null;
   sauver();
   afficher();
 }
 
 const majSon = () => {
   boutonSon.textContent = son.muet ? '🔇' : '🔊';
-  boutonSon.setAttribute('aria-label', son.muet ? 'Activer le son' : 'Couper le son');
+  boutonSon.setAttribute('aria-label', son.muet ? 'Activar el sonido' : 'Silenciar');
 };
 boutonSon.addEventListener('click', () => {
   son.activer();
@@ -365,4 +377,5 @@ if (TEST) {
   };
 }
 
+if (etat.clave && globalThis.crypto?.subtle) secreto = await descifrar(C.coffre.cifrado, etat.clave);
 afficher();
