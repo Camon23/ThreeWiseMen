@@ -3,7 +3,7 @@
 Pequeño juego web (HTML, CSS y JS, sin compilación) inspirado en el mundo de Harry Potter, para entregar un regalo de Reyes. Proyecto personal de fans, sin relación oficial con la saga.
 
 1. **Bienvenida**.
-2. **La llave**: una habitación a oscuras en la que hay que encontrar una llave con la luz de la varita.
+2. **La llave**: primero hay que pronunciar el hechizo de luz (`accueil.luz`, la respuesta es `lumos`). Entonces se enciende la varita en una habitación a oscuras en la que hay que encontrar una llave.
 3. **Puerta**: una pregunta con intentos ilimitados.
 4. **Siete candados**: siete pruebas con pistas, que nunca dan la solución.
 5. **La última puerta**: cuenta atrás y contraseña, que se entrega en persona.
@@ -20,7 +20,6 @@ npx http-server -p 8000 -c-1
 
 O con Python: `python -m http.server 8000`.
 
-- `?test`: muestra un botón «⏭ Saltar» en cada prueba para avanzar rápido. La contraseña no se puede saltar.
 - `?reset`: borra el progreso guardado en ese navegador.
 
 ## Editar los textos
@@ -30,6 +29,8 @@ El contenido va codificado en `js/contenu.js` para que no se lea a simple vista.
 1. `node outils/encoder.mjs --decode <contraseña>` recrea `contenu.source.json` (este archivo no se sube al repo).
 2. Edita `contenu.source.json`. Los textos por completar llevan la marca `[PENDIENTE]`.
 3. `node outils/encoder.mjs` regenera `js/contenu.js`.
+
+El archivo que se descarga en la carta final va en `revelation.entradas`: `nom` es el nombre con el que se descarga y `fichier` la ruta local del archivo. Al generar, `encoder.mjs` lo incrusta cifrado dentro de `js/contenu.js`. En `--decode` vuelve a aparecer en `fichier` como base64, así que para cambiarlo hay que poner de nuevo una ruta.
 
 La fecha de la cuenta atrás está en `coffre.fecha`. Es solo informativa: la contraseña funciona también antes.
 

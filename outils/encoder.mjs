@@ -28,6 +28,11 @@ if (k > 0) {
   const { voyage, revelation, ...contenu } = JSON.parse(readFileSync(source, 'utf8'));
   const { motDePasse, ...coffre } = contenu.coffre;
   if (!motDePasse) throw new Error('Falta coffre.motDePasse en contenu.source.json');
+  // Las entradas se leen del archivo indicado y viajan cifradas dentro de revelation.
+  if (revelation.entradas?.fichier) {
+    const { nom, fichier } = revelation.entradas;
+    revelation.entradas = { nom, base64: readFileSync(fichier).toString('base64') };
+  }
   contenu.coffre = { ...coffre, cifrado: await cifrar({ voyage, revelation }, motDePasse) };
   const b64 = Buffer.from(JSON.stringify(contenu), 'utf8').toString('base64');
   writeFileSync(cible, `// Generado por outils/encoder.mjs a partir de contenu.source.json.\nexport default "${b64}";\n`);

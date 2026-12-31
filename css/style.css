@@ -136,18 +136,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .saute { animation: saute .7s ease; }
 @keyframes saute { 40% { transform: scale(1.3); } }
 
-.mode-test .marque::after {
-  content: "MODE TEST";
-  margin-left: 8px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: #b00020;
-  color: #fff;
-  font: 800 10px var(--texte);
-  letter-spacing: .1em;
-  vertical-align: middle;
-}
-
+.formulaire { display: flex; gap: 10px; margin-top: 16px; }
 /* ---------- cartes ---------- */
 
 .carte {
@@ -220,19 +209,6 @@ h2 { font-size: 26px; }
 .bouton-lien.clair { color: var(--or-clair); }
 .bouton-lien.discret { color: #ffffff59; font-weight: 600; font-size: 13px; }
 
-.bouton-test {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  padding: 6px 9px;
-  border: 1px dashed #b00020;
-  border-radius: 8px;
-  background: #ffe3e3;
-  color: #b00020;
-  font: 800 12px var(--texte);
-  cursor: pointer;
-}
-
 .formulaire { display: flex; gap: 10px; margin-top: 16px; }
 .champ {
   flex: 1;
@@ -294,19 +270,14 @@ h2 { font-size: 26px; }
 .escena.encontrada { cursor: default; }
 .escena.encontrada .escena-oscuridad { opacity: 0; }
 .escena.encontrada .escena-llave { animation: hallada 1.2s ease; filter: drop-shadow(0 0 8px #ffe3a0); }
-.escena.encontrada .escena-destello { display: none; }
 @keyframes hallada { 50% { transform: translate(-50%, -50%) rotate(var(--giro)) scale(3); } }
-.escena-destello {
-  position: absolute;
-  color: var(--or-clair);
-  font-size: 20px;
-  line-height: 1;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-  animation: destello 3s ease-in-out infinite;
-}
-@keyframes destello { 0%, 60%, 100% { opacity: 0; } 80% { opacity: 1; } }
+/* Antes del hechizo de luz la habitación está completamente negra. */
+.escena.apagada { cursor: default; }
+.escena.apagada .escena-oscuridad { background: #080312; }
 .gran-llave { width: 170px; margin: 8px 0 12px; animation: flotte 3s ease-in-out infinite; }
+.pregunta-luz { margin: 14px 0 18px; }
+.pregunta-luz h2 { margin-bottom: 10px; }
+
 
 /* ---------- la contraseña del sobre ---------- */
 

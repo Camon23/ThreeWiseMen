@@ -1,5 +1,5 @@
 import B64 from './contenu.js';
-import { h, typo, decoder, svgCadenas, sello, son, vibrer, confettis, aleatoire } from './utils.js';
+import { h, typo, decoder, svgCadenas, sello, son, vibrer, confettis, aleatoire, formulaireReponse } from './utils.js';
 import { descifrar } from './coffre.js';
 import * as llave from './enigmes/llave.js';
 import * as question from './enigmes/question.js';
@@ -23,10 +23,9 @@ const REVELATION = NB + 3;
 
 const CLE = 'siete-candados-v3';
 const params = new URLSearchParams(location.search);
-const TEST = params.has('test');
 
 const etatInitial = () => ({
-  ecran: 0, aides: Array(NB).fill(0), erreurs: 0, choix: {}, inicio: false, llave: false, clave: null, entradas: false,
+  ecran: 0, aides: Array(NB).fill(0), erreurs: 0, choix: {}, inicio: false, lumos: false, llave: false, clave: null, entradas: false,
 });
 
 if (params.has('reset')) {
@@ -101,7 +100,6 @@ function porte() {
     setTimeout(afficher, 700);
   });
   question.monter(zone, { mode: 'choix', options: P.options }, api);
-  if (TEST) carte.append(h('button', { class: 'bouton-test', type: 'button', onclick: () => api.reussite() }, '⏭ Saltar'));
 }
 
 function bienvenida() {
@@ -124,6 +122,7 @@ function bienvenida() {
     }, B.bouton)));
 }
 
+// La habitación empieza a oscuras: primero hay que lanzar el hechizo de luz (lumos).
 function accueil() {
   const A = C.accueil;
   const zone = h('div', { class: 'enigme' });
@@ -131,10 +130,8 @@ function accueil() {
   const carte = h('section', { class: 'carte accueil' },
     h('h1', {}, A.titre),
     h('p', { class: 'reto' }, A.reto),
-    A.texte.map((t) => h('p', { class: 'consigne' }, t)),
-    zone,
-    retour);
-  ecranEl.append(carte);
+    A.texte.map((t) => h('p', { class: 'consigne' }, t)));
+
   const api = creerApi(carte, retour, () => {
     son.succes();
     vibrer(120);
@@ -147,8 +144,25 @@ function accueil() {
       h('p', {}, A.hallazgo.texte),
       h('button', { class: 'bouton', type: 'button', onclick: () => { son.clic(); afficher(); } }, A.hallazgo.bouton));
   });
-  llave.monter(zone, A.busqueda, api);
-  if (TEST) carte.append(h('button', { class: 'bouton-test', type: 'button', onclick: () => api.reussite() }, '⏭ Saltar'));
+  const escena = llave.monter(zone, A.busqueda, api, { encendida: etat.lumos });
+
+  if (!etat.lumos) {
+    const retourLuz = h('p', { class: 'retour', role: 'status', 'aria-live': 'polite' });
+    const bloqueLuz = h('div', { class: 'pregunta-luz' }, h('h2', {}, A.luz.pregunta));
+    const apiLuz = creerApi(bloqueLuz, retourLuz, () => {
+      son.succes();
+      vibrer(60);
+      etat.lumos = true;
+      sauver();
+      escena.encender();
+      bloqueLuz.remove();
+    });
+    bloqueLuz.append(formulaireReponse(apiLuz, A.luz.reponses, A.luz.placeholder), retourLuz);
+    carte.append(bloqueLuz);
+  }
+
+  carte.append(zone, retour);
+  ecranEl.append(carte);
 }
 
 // Contraseña que llega en un sobre. Sin pistas y sin límite de intentos: la cuenta atrás solo informa.
@@ -278,8 +292,6 @@ function cadenas(i) {
     enigme.aide?.(etat.aides[i]);
     majAides();
   });
-
-  if (TEST) carte.append(h('button', { class: 'bouton-test', type: 'button', onclick: () => api.reussite() }, '⏭ Saltar'));
 }
 
 function ouvrirCadenas(i) {
@@ -369,13 +381,6 @@ majSon();
 document.addEventListener('pointerdown', () => son.activer(), { once: true });
 document.getElementById('recommencer').addEventListener('click', recommencer);
 
-if (TEST) {
-  document.body.classList.add('mode-test');
-  window.__jeu = {
-    aller(n) { etat.ecran = n; sauver(); afficher(); },
-    etat: () => JSON.parse(JSON.stringify(etat)),
-  };
-}
 
 if (etat.clave && globalThis.crypto?.subtle) secreto = await descifrar(C.coffre.cifrado, etat.clave);
 afficher();

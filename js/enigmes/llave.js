@@ -1,16 +1,17 @@
 import { h, aleatoire } from '../utils.js';
 
 const RADIO_LLAVE = 28;
-const ESPERA_DESTELLO = 45000;
 
 // Objetos ocultos: una habitación a oscuras que se ilumina con la varita. Las coordenadas
 // del contenido (escondites y objetos) usan las unidades de la imagen: ancho × alto.
-export function monter(zone, d, api) {
+// La habitación empieza apagada: `encender()` la ilumina (tras acertar el hechizo de luz).
+export function monter(zone, d, api, { encendida = false } = {}) {
   const { ancho, alto } = d;
   const sitio = aleatoire(d.escondites);
   const enEscena = ({ x, y }) => ({ left: `${(x / ancho) * 100}%`, top: `${(y / alto) * 100}%` });
   const luz = { x: ancho / 2, y: alto / 2 };
   let fini = false;
+  let encendida_ = encendida;
 
   const llave = h('img', {
     class: 'escena-llave', src: d.llave, alt: '', draggable: 'false',
@@ -18,7 +19,7 @@ export function monter(zone, d, api) {
   });
   const oscuridad = h('div', { class: 'escena-oscuridad' });
   const escena = h('div', {
-    class: 'escena', tabindex: '0', role: 'application', 'aria-label': d.etiqueta,
+    class: encendida ? 'escena' : 'escena apagada', tabindex: '0', role: 'application', 'aria-label': d.etiqueta,
     style: { aspectRatio: `${ancho} / ${alto}` },
   }, h('img', { class: 'escena-fondo', src: d.image, alt: '', draggable: 'false' }), llave, oscuridad);
 
@@ -31,13 +32,13 @@ export function monter(zone, d, api) {
   }
 
   function seguir(e) {
-    if (fini) return;
+    if (fini || !encendida_) return;
     const r = escena.getBoundingClientRect();
     iluminar(((e.clientX - r.left) / r.width) * ancho, ((e.clientY - r.top) / r.height) * alto);
   }
 
   function tocar() {
-    if (fini) return;
+    if (fini || !encendida_) return;
     const cerca = (o, radio) => Math.hypot(o.x - luz.x, o.y - luz.y) <= radio;
     if (cerca(sitio, RADIO_LLAVE)) return encontrar();
     const objeto = d.objetos.find((o) => cerca(o, o.radio));
@@ -47,7 +48,6 @@ export function monter(zone, d, api) {
 
   function encontrar() {
     fini = true;
-    clearTimeout(temporizador);
     escena.classList.add('encontrada');
     api.info(d.encontrada);
     setTimeout(() => api.reussite(), 1300);
@@ -60,6 +60,7 @@ export function monter(zone, d, api) {
     tocar();
   });
   escena.addEventListener('keydown', (e) => {
+    if (!encendida_) return;
     const paso = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key];
     if (paso) iluminar(luz.x + paso[0], luz.y + paso[1]);
     else if (e.key === 'Enter' || e.key === ' ') tocar();
@@ -67,11 +68,14 @@ export function monter(zone, d, api) {
     e.preventDefault();
   });
 
-  // Si la búsqueda se alarga, la llave empieza a destellar en la oscuridad.
-  const temporizador = setTimeout(() => {
-    escena.append(h('span', { class: 'escena-destello', 'aria-hidden': 'true', style: enEscena(sitio) }, '✦'));
-  }, ESPERA_DESTELLO);
-
   iluminar(luz.x, luz.y);
   zone.append(escena);
+
+  return {
+    encender() {
+      encendida_ = true;
+      escena.classList.remove('apagada');
+    },
+  };
 }
+

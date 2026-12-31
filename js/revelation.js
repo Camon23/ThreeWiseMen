@@ -13,7 +13,7 @@ export function afficherRevelation(ecran, R, etat, { sauver, recommencer }) {
     : `con ${aides} ${aides > 1 ? 'pistas' : 'pista'}`;
 
   ecran.append(
-    carta(R.carta, etat, sauver),
+    carta(R.carta, R.entradas, etat, sauver),
     h('section', { class: 'carte rev-carte' },
       h('h2', {}, R.carte.titre),
       conteneurCarte,
@@ -33,7 +33,7 @@ export function afficherRevelation(ecran, R, etat, { sauver, recommencer }) {
 }
 
 // Una lechuza deja el sobre, se rompe el lacre y se despliega la carta de admisión.
-function carta(K, etat, sauver) {
+function carta(K, entradas, etat, sauver) {
   const estado = h('p', { class: 'carta-estado', role: 'status', 'aria-live': 'polite' });
   const boton = h('button', { class: 'bouton', type: 'button' }, K.boton);
   const entregar = () => {
@@ -44,6 +44,7 @@ function carta(K, etat, sauver) {
     etat.entradas = true;
     sauver();
     entregar();
+    if (entradas) descargar(entradas);
     confettis('grand');
     son.fanfare();
   });
@@ -62,6 +63,17 @@ function carta(K, etat, sauver) {
       h('p', { class: 'signature' }, K.firma),
       boton,
       estado));
+}
+
+// El PDF viene cifrado dentro del contenido: aquí se decodifica y se guarda como archivo.
+function descargar({ nom, base64 }) {
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  const enlace = h('a', { href: url, download: nom });
+  document.body.append(enlace);
+  enlace.click();
+  enlace.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function billet(B) {
