@@ -377,17 +377,9 @@ boutonSon.addEventListener('click', () => {
   son.clic();
 });
 majSon();
-// Diagnóstico visible del audio (temporal, para depurar el móvil).
-const panelAudio = document.createElement('pre');
-panelAudio.id = 'diag-audio';
-panelAudio.style.cssText = 'position:fixed;left:0;right:0;bottom:0;margin:0;padding:6px;z-index:9999;background:rgba(0,0,0,.8);color:#7CFC00;font:11px/1.35 monospace;white-space:pre-wrap;pointer-events:none';
-document.body.append(panelAudio);
-const majDiag = () => { panelAudio.textContent = son.diagnostico(); };
-setInterval(majDiag, 500);
-majDiag();
 // Los móviles pueden activar el audio con el primer toque (touchend) o una tecla, no solo con pointerdown.
 for (const evento of ['pointerdown', 'touchend', 'keydown']) {
-  document.addEventListener(evento, () => { son.activer(); majDiag(); });
+  document.addEventListener(evento, () => son.activer());
 }
 document.getElementById('recommencer').addEventListener('click', recommencer);
 
