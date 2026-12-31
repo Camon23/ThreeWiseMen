@@ -5,7 +5,7 @@ Pequeño juego web (HTML, CSS y JS, sin compilación) inspirado en el mundo de H
 1. **Bienvenida**.
 2. **La llave**: primero hay que pronunciar el hechizo de luz (`accueil.luz`, la respuesta es `lumos`). Entonces se enciende la varita en una habitación a oscuras en la que hay que encontrar una llave.
 3. **Puerta**: una pregunta con intentos ilimitados.
-4. **Siete candados**: siete pruebas con pistas, que nunca dan la solución.
+4. **Siete candados**: siete pruebas con pistas, que nunca dan la solución. Tocando el número de un candado ya abierto, arriba, se puede volver a ver la prueba sin perder el progreso.
 5. **La última puerta**: cuenta atrás y contraseña, que se entrega en persona.
 6. **Prueba final y carta con el regalo**.
 

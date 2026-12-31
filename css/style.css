@@ -106,6 +106,19 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 }
 .rangee-cadenas li.actuel { color: var(--creme); border-color: var(--or); box-shadow: 0 0 0 3px #e0b04b33; }
 .rangee-cadenas li.ouvert { color: var(--or); background: #e0b04b24; border-color: #e0b04b66; box-shadow: none; }
+.rangee-cadenas li.viendo { border-color: var(--or-clair); box-shadow: 0 0 0 3px var(--or); }
+.rangee-cadenas button {
+  display: grid;
+  place-items: center;
+  width: 100%; height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.rangee-cadenas button:disabled { cursor: default; }
 
 .cadenas-svg { width: 60%; height: 60%; overflow: visible; }
 .cadenas-svg .anse {

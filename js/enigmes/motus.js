@@ -118,6 +118,7 @@ export function monter(zone, d, api) {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter' && e.target.closest?.('.entete')) return;
     if (e.key === 'Enter') {
       e.preventDefault();
       appuyer('valider');

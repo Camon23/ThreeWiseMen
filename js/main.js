@@ -39,6 +39,7 @@ history.scrollRestoration = 'manual';
 
 let etat = charger();
 let secreto = null; // { voyage, revelation }, solo tras descifrarlo con la contraseña
+let repaso = null; // candado ya abierto que se está volviendo a ver (no se guarda)
 
 function charger() {
   try {
@@ -59,7 +60,23 @@ const rangee = document.getElementById('rangee-cadenas');
 const boutonSon = document.getElementById('bouton-son');
 
 rangee.style.setProperty('--n', NB);
-rangee.append(...C.cadenas.map((_, i) => h('li', { 'aria-label': `Candado ${i + 1}` }, svgCadenas(), sello(i + 1))));
+rangee.append(...C.cadenas.map((_, i) => h('li', {},
+  h('button', {
+    type: 'button', 'aria-label': `Candado ${i + 1}`,
+    onclick: (e) => {
+      e.currentTarget.blur(); // si no, Enter volvería al botón en vez de enviar el wordle
+      irACandado(i);
+    },
+  }, svgCadenas(), sello(i + 1)))));
+
+// Los candados abiertos se pueden repasar; los que faltan siguen cerrados.
+function irACandado(i) {
+  const destino = i < etat.ecran - 1 ? i : null;
+  if (destino === repaso) return;
+  son.clic();
+  repaso = destino;
+  afficher();
+}
 
 function afficher() {
   fermerModale();
@@ -69,11 +86,14 @@ function afficher() {
   [...rangee.children].forEach((li, i) => {
     li.classList.toggle('ouvert', i < ouverts);
     li.classList.toggle('actuel', i === etat.ecran - 1);
+    li.classList.toggle('viendo', i === repaso);
+    li.firstChild.disabled = i > etat.ecran - 1;
   });
   majCarnet(ouverts);
   ecranEl.replaceChildren();
   window.scrollTo(0, 0);
-  if (etat.ecran === 0) (!etat.inicio ? bienvenida : !etat.llave ? accueil : porte)();
+  if (repaso !== null) cadenas(repaso, true);
+  else if (etat.ecran === 0) (!etat.inicio ? bienvenida : !etat.llave ? accueil : porte)();
   else if (etat.ecran <= NB) cadenas(etat.ecran - 1);
   else if (etat.ecran === COFFRE) coffre();
   else if (etat.ecran === VOYAGE) voyage();
@@ -229,7 +249,7 @@ function coffre() {
 }
 
 // Ce que chaque énigme reçoit pour signaler une réussite ou une erreur.
-function creerApi(carte, retour, surReussite) {
+function creerApi(carte, retour, surReussite, { contar = true } = {}) {
   let fini = false;
   return {
     son,
@@ -240,8 +260,10 @@ function creerApi(carte, retour, surReussite) {
       surReussite();
     },
     erreur(message) {
-      etat.erreurs++;
-      sauver();
+      if (contar) {
+        etat.erreurs++;
+        sauver();
+      }
       son.erreur();
       vibrer([50, 40, 50]);
       carte.classList.remove('secoue');
@@ -257,29 +279,42 @@ function creerApi(carte, retour, surReussite) {
   };
 }
 
-function cadenas(i) {
+function cadenas(i, revisando = false) {
   const d = C.cadenas[i];
   const zone = h('div', { class: 'enigme' });
   const retour = h('p', { class: 'retour', role: 'status', 'aria-live': 'polite' });
   const listeAides = h('ul', { class: 'aides-liste' });
   const boutonAide = h('button', { class: 'bouton-lien', type: 'button' });
   const carte = h('section', { class: 'carte' },
-    h('p', { class: 'surtitre' }, `Candado ${i + 1} de ${NB}`),
+    h('p', { class: 'surtitre' }, `Candado ${i + 1} de ${NB}${revisando ? ' · ya desbloqueado' : ''}`),
     h('h2', {}, d.titre),
     d.consigne && h('p', { class: 'consigne' }, d.consigne),
     zone,
     retour,
-    d.aides.length > 0 && h('div', { class: 'aides' }, boutonAide, listeAides));
+    d.aides.length > 0 && h('div', { class: 'aides' }, boutonAide, listeAides),
+    revisando && h('div', { class: 'centre' }, h('button', {
+      class: 'bouton', type: 'button',
+      onclick: () => {
+        son.clic();
+        repaso = null;
+        afficher();
+      },
+    }, etat.ecran <= NB ? `Volver al candado ${etat.ecran} →` : 'Volver adonde estaba →')));
   ecranEl.append(carte);
 
-  const api = creerApi(carte, retour, () => ouvrirCadenas(i));
+  const api = revisando
+    ? creerApi(carte, retour, () => {
+      son.succes();
+      api.info('¡Correcto! Este candado ya estaba desbloqueado ✨');
+    }, { contar: false })
+    : creerApi(carte, retour, () => ouvrirCadenas(i));
   const enigme = ENIGMES[d.type].monter(zone, d, api) || {};
 
   // Las pistas orientan, pero nunca dan la solución: cuando se acaban, el botón desaparece.
   const majAides = () => {
     const n = etat.aides[i];
     listeAides.replaceChildren(...d.aides.slice(0, n).map((t) => h('li', {}, '💡 ', t)));
-    boutonAide.hidden = n >= d.aides.length;
+    boutonAide.hidden = revisando || n >= d.aides.length;
     boutonAide.textContent = n ? '¿Otra pista?' : '¿Necesitas una pista?';
   };
   for (let n = 1; n <= etat.aides[i]; n++) enigme.aide?.(n);
@@ -303,6 +338,7 @@ function ouvrirCadenas(i) {
   li.classList.add('ouvert', 'saute');
   li.addEventListener('animationend', () => li.classList.remove('saute'), { once: true });
   etat.ecran = i + 2;
+  repaso = null;
   sauver();
   majCarnet(i + 1, i);
 
@@ -362,6 +398,7 @@ function recommencer() {
   if (!confirm('¿Empezar de nuevo desde el principio?')) return;
   etat = etatInitial();
   secreto = null;
+  repaso = null;
   sauver();
   afficher();
 }
