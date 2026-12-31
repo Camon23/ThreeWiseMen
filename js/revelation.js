@@ -6,7 +6,7 @@ const TUILES_SECOURS = 'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png'
 const APERTURA = 3200; // ms hasta que la carta queda desplegada (ver .carta en style.css)
 const reduit = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function afficherRevelation(ecran, R, etat, { sauver, recommencer }) {
+export function afficherRevelation(ecran, R, etat, { sauver, recommencer, probarVuelos }) {
   const conteneurCarte = h('div', { class: 'carte-map', role: 'img', 'aria-label': R.carte.titre });
   const aides = etat.aides.reduce((a, b) => a + b, 0);
   const phraseAides = aides === 0 ? 'sin ninguna pista'
@@ -21,6 +21,7 @@ export function afficherRevelation(ecran, R, etat, { sauver, recommencer }) {
     billet(R.billet),
     h('p', { class: 'stats' }, R.stats.replace('{aides}', phraseAides)),
     h('div', { class: 'rev-actions' },
+      h('button', { class: 'bouton', type: 'button', onclick: probarVuelos }, '🧹 Probar otros vuelos'),
       h('button', {
         class: 'bouton', type: 'button',
         onclick: () => { confettis('grand'); son.fanfare(); },

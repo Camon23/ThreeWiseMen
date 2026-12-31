@@ -40,6 +40,7 @@ history.scrollRestoration = 'manual';
 let etat = charger();
 let secreto = null; // { voyage, revelation }, solo tras descifrarlo con la contraseña
 let repaso = null; // candado ya abierto que se está volviendo a ver (no se guarda)
+let vuelos = null; // elecciones al probar otros vuelos desde la carta final (no se guardan)
 
 function charger() {
   try {
@@ -96,8 +97,14 @@ function afficher() {
   else if (etat.ecran === 0) (!etat.inicio ? bienvenida : !etat.llave ? accueil : porte)();
   else if (etat.ecran <= NB) cadenas(etat.ecran - 1);
   else if (etat.ecran === COFFRE) coffre();
-  else if (etat.ecran === VOYAGE) voyage();
-  else afficherRevelation(ecranEl, secreto.revelation, etat, { sauver, recommencer });
+  else if (etat.ecran === VOYAGE || vuelos) voyage();
+  else afficherRevelation(ecranEl, secreto.revelation, etat, { sauver, recommencer, probarVuelos });
+}
+
+function probarVuelos() {
+  son.clic();
+  vuelos = { choix: {} };
+  afficher();
 }
 
 // La llave abre la puerta, pero la aldaba hace una pregunta. Intentos ilimitados.
@@ -360,6 +367,19 @@ function ouvrirCadenas(i) {
 }
 
 function voyage() {
+  if (vuelos) {
+    afficherVoyage(ecranEl, secreto.voyage, vuelos, {
+      sauver() {},
+      ouvrirModale,
+      fermerModale,
+      volver() {
+        son.clic();
+        vuelos = null;
+        afficher();
+      },
+    });
+    return;
+  }
   afficherVoyage(ecranEl, secreto.voyage, etat, {
     sauver,
     ouvrirModale,
@@ -399,6 +419,7 @@ function recommencer() {
   etat = etatInitial();
   secreto = null;
   repaso = null;
+  vuelos = null;
   sauver();
   afficher();
 }

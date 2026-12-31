@@ -3,7 +3,9 @@ import { chargerLeaflet, nouvelleCarte, icone, tracer } from './revelation.js';
 
 // Tres elecciones (transporte, acompañante, destino). Cada una añade un personaje a la escena
 // y después empieza el viaje: si todas llevan `correct` → revelación; si no, se vuelve a elegir.
-export function afficherVoyage(ecran, V, etat, { sauver, ouvrirModale, fermerModale, surReussite }) {
+// Con `volver` es un modo libre, para probar combinaciones desde la carta final: también el acierto
+// se queda aquí y se puede volver a la carta en cualquier momento.
+export function afficherVoyage(ecran, V, etat, { sauver, ouvrirModale, fermerModale, surReussite, volver }) {
   const scene = h('div', { class: 'scene', 'aria-label': 'Tu viaje' });
   const zone = h('div', { class: 'voyage-zone' });
   ecran.append(
@@ -11,7 +13,9 @@ export function afficherVoyage(ecran, V, etat, { sauver, ouvrirModale, fermerMod
       h('p', { class: 'surtitre' }, V.surtitre),
       h('h2', {}, V.titre),
       V.intro.map((t) => h('p', { class: 'consigne' }, t)),
-      zone),
+      zone,
+      volver && h('div', { class: 'centre' },
+        h('button', { class: 'bouton-lien', type: 'button', onclick: volver }, '← Volver a mi carta'))),
     scene);
 
   const choisie = (q) => q.options.find((o) => o.id === etat.choix[q.cle]);
@@ -68,26 +72,31 @@ export function afficherVoyage(ecran, V, etat, { sauver, ouvrirModale, fermerMod
   };
 
   const arrivee = () => {
+    if (!zone.isConnected) return; // se cambió de pantalla durante el vuelo
     const bons = V.questions.filter((q) => choisie(q)?.correct).length;
-    if (bons === V.questions.length) return surReussite();
-    son.erreur();
-    vibrer([50, 40, 50]);
+    const acertado = bons === V.questions.length;
+    if (acertado && !volver) return surReussite();
+    if (acertado) {
+      son.succes();
+    } else {
+      son.erreur();
+      vibrer([50, 40, 50]);
+    }
+    const reintentar = () => {
+      son.clic();
+      fermerModale();
+      etat.choix = {};
+      sauver();
+      etape();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
     ouvrirModale(
-      h('div', { class: 'grand-emoji', 'aria-hidden': 'true' }, '💨'),
-      h('p', { class: 'indice-grand' }, V.rate.titre),
+      h('div', { class: 'grand-emoji', 'aria-hidden': 'true' }, acertado ? '✨' : '💨'),
+      h('p', { class: 'indice-grand' }, acertado ? '¡Ese es tu destino!' : V.rate.titre),
       ...V.questions.map((q) => choisie(q).reaction).filter(Boolean).map((r) => h('p', { class: 'reaction' }, r)),
-      V.rate.texte && h('p', {}, V.rate.texte.replace('{bons}', bons)),
-      h('button', {
-        class: 'bouton', type: 'button',
-        onclick: () => {
-          son.clic();
-          fermerModale();
-          etat.choix = {};
-          sauver();
-          etape();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        },
-      }, V.rate.bouton));
+      !acertado && V.rate.texte && h('p', {}, V.rate.texte.replace('{bons}', bons)),
+      h('button', { class: 'bouton', type: 'button', onclick: reintentar }, volver ? 'Probar otra combinación' : V.rate.bouton),
+      volver && h('div', {}, h('button', { class: 'bouton-lien', type: 'button', onclick: volver }, 'Volver a mi carta')));
   };
 
   etape();

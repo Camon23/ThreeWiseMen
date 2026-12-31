@@ -7,7 +7,7 @@ Pequeño juego web (HTML, CSS y JS, sin compilación) inspirado en el mundo de H
 3. **Puerta**: una pregunta con intentos ilimitados.
 4. **Siete candados**: siete pruebas con pistas, que nunca dan la solución. Tocando el número de un candado ya abierto, arriba, se puede volver a ver la prueba sin perder el progreso.
 5. **La última puerta**: cuenta atrás y contraseña, que se entrega en persona.
-6. **Prueba final y carta con el regalo**.
+6. **Prueba final y carta con el regalo**. Desde la carta, «Probar otros vuelos» permite ver el resultado de cualquier combinación sin perder el progreso.
 
 ## Probar en local
 
