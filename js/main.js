@@ -378,7 +378,10 @@ boutonSon.addEventListener('click', () => {
   son.clic();
 });
 majSon();
-document.addEventListener('pointerdown', () => son.activer(), { once: true });
+// Los móviles pueden activar el audio con el primer toque (touchend) o una tecla, no solo con pointerdown.
+for (const evento of ['pointerdown', 'touchend', 'keydown']) {
+  document.addEventListener(evento, () => son.activer());
+}
 document.getElementById('recommencer').addEventListener('click', recommencer);
 
 

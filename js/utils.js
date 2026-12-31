@@ -124,7 +124,14 @@ export const son = {
       if (!Contexte) return;
       ctx = new Contexte();
     }
+    // Safari (iPhone) : que el sonido suene aunque el interruptor de silencio esté activado.
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
     if (ctx.state === 'suspended') ctx.resume();
+    // iOS desbloquea el audio reproduciendo un fragmento silencioso dentro del gesto.
+    const fuente = ctx.createBufferSource();
+    fuente.buffer = ctx.createBuffer(1, 1, 22050);
+    fuente.connect(ctx.destination);
+    fuente.start(0);
   },
 
   note(freq, debut, duree, { type = 'sine', volume = 0.15, force = false } = {}) {
@@ -190,7 +197,7 @@ export const son = {
       for (const s of lettre) {
         const duree = s === '.' ? u : 3 * u;
         const idx = k++;
-        this.note(640, t, duree, { volume: 0.2, force: true });
+        this.note(640, t, duree, { type: 'triangle', volume: 0.5, force: true });
         setTimeout(() => surSymbole(idx, true), t * 1000);
         setTimeout(() => surSymbole(idx, false), (t + duree) * 1000);
         t += duree + u;
