@@ -126,7 +126,8 @@ export const son = {
     }
     // Safari (iPhone) : que el sonido suene aunque el interruptor de silencio esté activado.
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
-    if (ctx.state === 'suspended') ctx.resume();
+    // iOS puede dejar el contexto en 'interrupted' además de 'suspended'.
+    if (ctx.state !== 'running') ctx.resume();
     // iOS desbloquea el audio reproduciendo un fragmento silencioso dentro del gesto.
     const fuente = ctx.createBufferSource();
     fuente.buffer = ctx.createBuffer(1, 1, 22050);

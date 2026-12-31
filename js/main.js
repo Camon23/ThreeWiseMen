@@ -104,8 +104,7 @@ function porte() {
 
 function bienvenida() {
   const B = C.bienvenida;
-  // Los navegadores bloquean el sonido antes del primer gesto: se intenta ya y, si no, al primer toque.
-  son.activer();
+  // iOS solo deja reproducir audio tras un gesto: no se activa nada antes del primer toque.
   if (son.pret) son.bienvenue();
   else document.addEventListener('click', () => { son.activer(); son.bienvenue(); }, { once: true });
   ecranEl.append(h('section', { class: 'carte accueil' },
