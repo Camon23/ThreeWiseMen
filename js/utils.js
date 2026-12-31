@@ -117,22 +117,42 @@ export const son = {
     try { localStorage.setItem('siete-candados-son', muet ? 'off' : 'on'); } catch {}
   },
 
+  // Diagnóstico visible (temporal): qué pasa con el audio en cada gesto.
+  registro: [],
+  log(msg) {
+    this.registro.push(`${new Date().toLocaleTimeString()} ${msg}`);
+    if (this.registro.length > 8) this.registro.shift();
+  },
+  diagnostico() {
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    return [
+      `contexto: ${ctx ? ctx.state : 'no creado'}`,
+      `muteado: ${muet ? 'sí' : 'no'}`,
+      `audioSession: ${navigator.audioSession ? navigator.audioSession.type : 'no soportado'}`,
+      `iOS: ${ios ? 'sí' : 'no'}`,
+      `WebAudio: ${window.AudioContext || window.webkitAudioContext ? 'sí' : 'no'}`,
+      ...this.registro,
+    ].join('\n');
+  },
+
   // Les navigateurs mobiles n'autorisent le son qu'après un geste de l'utilisatrice.
   activer() {
     if (!ctx) {
       const Contexte = window.AudioContext || window.webkitAudioContext;
-      if (!Contexte) return;
+      if (!Contexte) { this.log('sin WebAudio'); return; }
       ctx = new Contexte();
+      this.log(`contexto creado: ${ctx.state}`);
     }
     // Safari (iPhone) : que el sonido suene aunque el interruptor de silencio esté activado.
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
     // iOS puede dejar el contexto en 'interrupted' además de 'suspended'.
-    if (ctx.state !== 'running') ctx.resume();
+    if (ctx.state !== 'running') ctx.resume().then(() => this.log(`reanudado: ${ctx.state}`), (e) => this.log(`error: ${e}`));
     // iOS desbloquea el audio reproduciendo un fragmento silencioso dentro del gesto.
     const fuente = ctx.createBufferSource();
     fuente.buffer = ctx.createBuffer(1, 1, 22050);
     fuente.connect(ctx.destination);
     fuente.start(0);
+    this.log(`gesto: ${ctx.state}`);
   },
 
   note(freq, debut, duree, { type = 'sine', volume = 0.15, force = false } = {}) {
@@ -191,6 +211,7 @@ export const son = {
   // et prévient à chaque symbole pour l'allumer à l'écran.
   morse(lettres, surSymbole) {
     this.activer();
+    this.log(`morse: ${ctx ? ctx.state : 'sin contexto'}`);
     const u = 0.11;
     let t = 0.1;
     let k = 0;
